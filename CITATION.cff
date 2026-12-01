@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization or the verified structured matrix multiplication schemes, please cite it as below."
+authors:
+  - family-names: "Hashimoto"
+    given-names: "Katsutoshi"
+    orcid: "https://orcid.org/0009-0009-8292-5085"
+    affiliation: "Independent Researcher, Kyoto, Japan"
+title: "Lean 4 Formal Verification of Non-Commutative Block Recursion, Involutive Obstructions, and Structured Fast Matrix Multiplication"
+version: 1.0.0
+date-released: 2026-12-01
+license: MIT
