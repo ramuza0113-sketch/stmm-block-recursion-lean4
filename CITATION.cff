@@ -7,5 +7,7 @@ authors:
     affiliation: "Independent Researcher, Kyoto, Japan"
 title: "Lean 4 Formal Verification of Non-Commutative Block Recursion, Involutive Obstructions, and Structured Fast Matrix Multiplication"
 version: 1.0.0
+doi: 10.5281/zenodo.24702736
+url: "https://github.com/ramuza0113-sketch/stmm-block-recursion-lean4"
 date-released: 2026-12-01
 license: MIT
