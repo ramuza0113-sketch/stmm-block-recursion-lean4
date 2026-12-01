@@ -9,15 +9,16 @@ This module formalizes **Theorem 3** and **Theorem 4** of the paper:
 1. Canonical 3-way tensor constructors (`ggUpTensor`, `gtTensor`, `ugTensor`, `ssTensor`,
    `uuTensor`, `utTensor`, `ktTensor`) matching the exact coordinate conventions of structured
    matrix multiplication.
-2. **Theorem 3(a)** (`ggUp_ug_trilinear_duality`): Exact trilinear duality bijection between
-   upper-triangular-masked general products `gg_up` on `(k₁, k₂, k₁)` and upper-triangular × general
-   products `ug` (`TRMM`) on `(k₁, k₁, k₂)`.
-3. **Theorem 3(b)** (`khoruzhii_gt444_r9_nonsymmetric` and `proportional_factors_symm_gram`):
+2. **Theorem 4.1(a)** (`ggUp_to_ug_trilinear_duality`, `ug_to_ggUp_trilinear_duality`,
+   `gt_iff_ggUp_transpose_duality`): Exact trilinear triality bijections linking
+   upper-triangular-masked general products `gg_up` on `(k₁, k₂, k₁)`, `SYRK` `gt` on `(k₁, k₂, k₁)`,
+   and upper-triangular × general products `ug` (`TRMM`) on `(k₁, k₁, k₂)`.
+3. **Theorem 4.1(b)** (`khoruzhii_gt444_r9_nonsymmetric` and `proportional_factors_symm_gram`):
    Algebraic distinction between genuine `gt` recursive subproblems (`U_q = ± V_q`) and `gg_up`
    subproblems (`U_q ≠ ± V_q` with diagonal-only output `W_q`), including an explicit `2 × 2`
    witness showing `r₉` of `gt-444` is neither symmetric nor skew-symmetric.
-4. **Theorem 3(c) & Theorem 4** (`coupled_recurrence_exact_solution`, `single_recurrence_exact_solution`,
-   `gamma_4x4_bounds`, `rectangular_syrk_beats_tiled_all_six`): Exact closed-form solutions for
+4. **Theorem 4.1(c) & Theorem 4.2** (`coupled_recurrence_exact_solution`, `single_recurrence_exact_solution`,
+   `gamma_4x4_and_st_kt_constants`, `rectangular_syrk_beats_tiled_all_six`): Exact closed-form solutions for
    coupled non-commutative recurrences and strict rational improvements for square and rectangular
    `SYRK`, `TRMM`, and masked causal attention.
 -/
@@ -179,8 +180,8 @@ lemma ggUpTensor_dual_eq_ugTensor {n1 n2 : ℕ}
   simp only [ggUpTensor, ugTensor, transposeIdx, hq, hr, Bool.false_and, Bool.not_false,
     Bool.and_true]
 
-/-- **Theorem 3(a) (Trilinear Duality)**: Every exact integer scheme `(U, V, W)` for rectangular or
-square `gg_up` (`⟨n₁, n₂, n₁ : r⟩`) transforms canonically into an exact integer scheme
+/-- **Theorem 4.1(a) (Trilinear Duality `gg_up → ug`)**: Every exact integer scheme `(U, V, W)` for
+rectangular or square `gg_up` (`⟨n₁, n₂, n₁ : r⟩`) transforms canonically into an exact integer scheme
 `(W, V ∘ transposeIdx, U)` for `ug` (`TRMM`, `⟨n₁, n₁, n₂ : r⟩`) of identical rank `r`. -/
 theorem ggUp_to_ug_trilinear_duality {r n1 n2 : ℕ}
     {U : Fin r → Fin (n1 * n2) → ℤ}
@@ -193,6 +194,86 @@ theorem ggUp_to_ug_trilinear_duality {r n1 n2 : ℕ}
   apply Finset.sum_congr rfl
   intro q _
   ring
+
+lemma transposeIdx_inv {n1 n2 : ℕ} (b : Fin (n2 * n1)) :
+    transposeIdx n1 n2 (transposeIdx n2 n1 b) = b := by
+  have hn1 : 0 < n1 := by
+    by_contra h
+    have h0 : n1 = 0 := Nat.eq_zero_of_not_pos h
+    subst h0
+    simp at b
+    exact Fin.elim0 b
+  have hn2 : 0 < n2 := by
+    by_contra h
+    have h0 : n2 = 0 := Nat.eq_zero_of_not_pos h
+    subst h0
+    simp at b
+    exact Fin.elim0 b
+  have hdiv : b.1 / n1 < n2 := Nat.div_lt_of_lt_mul (by linarith [b.isLt, Nat.mul_comm n2 n1])
+  have hq : ((b.1 % n1) * n2 + b.1 / n1) / n2 = b.1 % n1 := by
+    rw [Nat.mul_comm (b.1 % n1) n2, Nat.mul_add_div hn2,
+      Nat.div_eq_zero_iff.mpr (Or.inr hdiv), Nat.add_zero]
+  have hr : ((b.1 % n1) * n2 + b.1 / n1) % n2 = b.1 / n1 := by
+    rw [Nat.mul_comm (b.1 % n1) n2, Nat.mul_add_mod, Nat.mod_eq_of_lt hdiv]
+  ext
+  simp only [transposeIdx, hq, hr]
+  have hdm := Nat.div_add_mod b.1 n1
+  linarith
+
+/-- **Theorem 4.1(a) (Inverse Trilinear Duality `ug → gg_up`)**: Every exact integer scheme `(U, V, W)`
+for `ug` (`TRMM`, `⟨n₁, n₁, n₂ : r⟩`) transforms canonically into an exact integer scheme
+`(W, V ∘ transposeIdx, U)` for `gg_up` (`⟨n₁, n₂, n₁ : r⟩`) of identical rank `r`. -/
+theorem ug_to_ggUp_trilinear_duality {r n1 n2 : ℕ}
+    {U : Fin r → Fin (n1 * (n1 + 1) / 2) → ℤ}
+    {V : Fin r → Fin (n1 * n2) → ℤ}
+    {W : Fin r → Fin (n1 * n2) → ℤ}
+    (hUg : IsExactIntScheme U V W (ugTensor n1 n2)) :
+    IsExactIntScheme W (fun q b => V q (transposeIdx n2 n1 b)) U
+      (ggUpTensor n1 n2 false false false) := by
+  intro a b c
+  have hb := transposeIdx_inv b
+  conv_rhs => rw [← hb, ggUpTensor_dual_eq_ugTensor a (transposeIdx n2 n1 b) c]
+  rw [← hUg c (transposeIdx n2 n1 b) a]
+  apply Finset.sum_congr rfl
+  intro q _
+  ring
+
+lemma ggUpTensor_dual_eq_gtTensor {n1 n2 : ℕ}
+    (a : Fin (n1 * n2)) (b : Fin (n1 * n2)) (c : Fin (n1 * (n1 + 1) / 2)) :
+    ggUpTensor n1 n2 false false false a (transposeIdx n1 n2 b) c =
+      gtTensor n1 n2 false false a b c := by
+  have hn1 : 0 < n1 := by
+    by_contra h
+    have h0 : n1 = 0 := Nat.eq_zero_of_not_pos h
+    subst h0
+    simp at a
+    exact Fin.elim0 a
+  have hdiv : b.1 / n2 < n1 := Nat.div_lt_of_lt_mul (by simp [Nat.mul_comm])
+  have hq : ((b.1 % n2) * n1 + b.1 / n2) / n1 = b.1 % n2 := by
+    rw [Nat.mul_comm (b.1 % n2) n1, Nat.mul_add_div hn1,
+      Nat.div_eq_zero_iff.mpr (Or.inr hdiv), Nat.add_zero]
+  have hr : ((b.1 % n2) * n1 + b.1 / n2) % n1 = b.1 / n2 := by
+    rw [Nat.mul_comm (b.1 % n2) n1, Nat.mul_add_mod, Nat.mod_eq_of_lt hdiv]
+  simp only [ggUpTensor, gtTensor, transposeIdx, hq, hr, Bool.false_and, Bool.not_false,
+    Bool.and_true]
+
+/-- **Bidirectional Transpose Duality (`gt ↔ gg_up`)**: `(U, V ∘ transposeIdx, W)` is an exact integer
+scheme for `gt` (`⟨n₁, n₂, n₁ : r⟩`) if and only if `(U, V, W)` is an exact integer scheme for
+`gg_up` (`⟨n₁, n₂, n₁ : r⟩`), preserving the output factor `W` identically. -/
+theorem gt_iff_ggUp_transpose_duality {r n1 n2 : ℕ}
+    {U : Fin r → Fin (n1 * n2) → ℤ}
+    {V : Fin r → Fin (n2 * n1) → ℤ}
+    {W : Fin r → Fin (n1 * (n1 + 1) / 2) → ℤ} :
+    IsExactIntScheme U (fun q b => V q (transposeIdx n1 n2 b)) W (gtTensor n1 n2 false false) ↔
+      IsExactIntScheme U V W (ggUpTensor n1 n2 false false false) := by
+  constructor
+  · intro hGt a b c
+    have hb := transposeIdx_inv b
+    conv_rhs => rw [← hb, ggUpTensor_dual_eq_gtTensor a (transposeIdx n2 n1 b) c]
+    simpa [hb] using hGt a (transposeIdx n2 n1 b) c
+  · intro hUp a b c
+    rw [← ggUpTensor_dual_eq_gtTensor a b c]
+    exact hUp a (transposeIdx n1 n2 b) c
 
 /-!
 ## Theorem 3(b): Algebraic Structure of Recursive Terms in `gt` (`SYRK`)
@@ -323,8 +404,8 @@ theorem rectangular_syrk_beats_tiled_all_six :
     (10 * γ + (22 - 10) < 12 * γ + 12 ∧ 10 * γ + 12 < 29) ∧
     -- <4,3,4>: r=27, q_gt+q_up = 8 vs tiled (12*γ + 18) and GEMM (38)
     (8 * γ + (27 - 8) < 12 * γ + 18 ∧ 8 * γ + 19 < 38) ∧
-    -- <4,5,4>: r=44, q_gt+q_up = 13 vs tiled (20*γ + 30) and GEMM (62)
-    (13 * γ + (44 - 13) < 20 * γ + 30 ∧ 13 * γ + 31 < 62) ∧
+    -- <4,5,4>: r=44, q_gt+q_up = 13 (15 via dual transfer) vs tiled (20*γ + 30) and GEMM (61)
+    (13 * γ + (44 - 13) < 20 * γ + 30 ∧ 13 * γ + 31 < 61 ∧ 15 * γ + 29 < 20 * γ + 30) ∧
     -- <5,3,5>: r=38, q_gt+q_up = 8 vs tiled (15*γ + 30) and GEMM (58)
     (8 * γ + (38 - 8) < 15 * γ + 30 ∧ 8 * γ + 30 < 58) := by
   norm_num

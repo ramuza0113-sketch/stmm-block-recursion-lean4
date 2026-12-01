@@ -32,6 +32,8 @@ and zero custom `axiom`s.
 
 -- Module 3 (`StmmBlockRecursion.CoupledRecursion`): Theorems 3 & 4
 #print axioms StmmBlockRecursion.ggUp_to_ug_trilinear_duality
+#print axioms StmmBlockRecursion.ug_to_ggUp_trilinear_duality
+#print axioms StmmBlockRecursion.gt_iff_ggUp_transpose_duality
 #print axioms StmmBlockRecursion.proportional_factors_symm_gram
 #print axioms StmmBlockRecursion.khoruzhii_gt444_r9_nonsymmetric
 #print axioms StmmBlockRecursion.single_recurrence_exact_solution
